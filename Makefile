@@ -11,7 +11,7 @@ CFLAGS := $(CFLAGS_COMMON)
 LDFLAGS := $(LDFLAGS_COMMON)
 
 ifeq ($(OS),Windows_NT)
-    TARGET := muzik.exe
+    TARGET := hackplayer.exe
     CFLAGS += -D_WIN32
     LDFLAGS += -lwinmm -lgdi32 -lkernel32
 else ifeq ($(UNAME_S),Linux)
@@ -44,4 +44,4 @@ run: $(TARGET)
 	./$(TARGET)
 
 clean:
-	rm -f muzik muzik.exe
+	rm -f hackplayer hackplayer.exe
