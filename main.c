@@ -950,8 +950,8 @@ static void draw_ui(app *a)
         render_w = 20;
     }
 
-    uint64_t cur = 0;
-    uint64_t len = 0;
+    ma_uint64 cur = 0;
+    ma_uint64 len = 0;
     double ratio = 0.0;
     if (a->sound_ready) {
         ma_sound_get_cursor_in_pcm_frames(&a->sound, &cur);
