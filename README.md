@@ -24,6 +24,7 @@ Was actively developed after the event by Nicolas Altmann.
 - Space: pause / resume
 - Left / Right: previous / next track
 - Q or Esc: quit
+- , / .: seek -5s / +5s
 
 
 This player uses miniaudio for playback.

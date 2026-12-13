@@ -24,6 +24,8 @@
 #define MINIAUDIO_IMPLEMENTATION
 #include "miniaudio.h"
 
+#define SEEK_STEP_SECONDS 5
+
 typedef struct {
     char *path;
     char *label;
@@ -42,6 +44,8 @@ typedef enum {
     KEY_RIGHT,
     KEY_UP,
     KEY_DOWN,
+    KEY_SEEK_LEFT,
+    KEY_SEEK_RIGHT,
     KEY_ENTER,
     KEY_QUIT
 } key_event;
@@ -790,6 +794,33 @@ static void toggle_pause(app *a)
     }
 }
 
+static void seek_seconds(app *a, int delta)
+{
+    if (!a->sound_ready) {
+        return;
+    }
+
+    ma_uint64 cur = 0;
+    if (ma_sound_get_cursor_in_pcm_frames(&a->sound, &cur) != MA_SUCCESS) {
+        return;
+    }
+
+    ma_uint32 sample_rate = ma_engine_get_sample_rate(&a->engine);
+
+    int64_t target = (int64_t)cur + (int64_t)sample_rate * delta;
+
+    if (target < 0) {
+        target = 0;
+    }
+
+    ma_uint64 len = 0;
+    if (ma_sound_get_length_in_pcm_frames(&a->sound, &len) == MA_SUCCESS && (ma_uint64)target > len) {
+        target = (int64_t)len;
+    }
+
+    ma_sound_seek_to_pcm_frame(&a->sound, (ma_uint64)target);
+}
+
 static int term_width(void)
 {
 #ifdef _WIN32
@@ -950,8 +981,8 @@ static void draw_ui(app *a)
         render_w = 20;
     }
 
-    uint64_t cur = 0;
-    uint64_t len = 0;
+    ma_uint64 cur = 0;
+    ma_uint64 len = 0;
     double ratio = 0.0;
     if (a->sound_ready) {
         ma_sound_get_cursor_in_pcm_frames(&a->sound, &cur);
@@ -1006,7 +1037,7 @@ static void draw_ui(app *a)
     make_fit_line(blank_line, sizeof(blank_line), "", render_w);
 
     char raw[4096];
-    snprintf(raw, sizeof(raw), "hackplayer v1.22.1");
+    snprintf(raw, sizeof(raw), "hackplayer v1.23.0");
     make_fit_line(lines[line_count], sizeof(lines[line_count]), raw, render_w);
     line_count += 1;
 
@@ -1025,7 +1056,7 @@ static void draw_ui(app *a)
     make_fit_line(lines[line_count], sizeof(lines[line_count]), raw, render_w);
     line_count += 1;
 
-    make_fit_line(lines[line_count], sizeof(lines[line_count]), "Keys: up/down select  enter play  space pause  left/right prev/next  q quit", render_w);
+    make_fit_line(lines[line_count], sizeof(lines[line_count]), "Keys: up/down select  enter play  space pause  left/right prev/next  ,/. seek q quit", render_w);
     line_count += 1;
 
     make_fit_line(lines[line_count], sizeof(lines[line_count]), "Playlist:", render_w);
@@ -1157,6 +1188,12 @@ static key_event poll_key(void)
     if (c == 13) {
         return KEY_ENTER;
     }
+    if (c == ',') {
+        return KEY_SEEK_LEFT;
+    }
+    if (c == '.') {
+        return KEY_SEEK_RIGHT;
+    }
 
     if (c == 0 || c == 224) {
         c = _getch();
@@ -1190,6 +1227,12 @@ static key_event poll_key(void)
     }
     if (c == '\n' || c == '\r') {
         return KEY_ENTER;
+    }
+    if (c == ',') {
+        return KEY_SEEK_LEFT;
+    }
+    if (c == '.') {
+        return KEY_SEEK_RIGHT;
     }
     if (c == 27) {
         char seq[2] = {0};
@@ -1304,7 +1347,7 @@ int main(int argc, char **argv)
         } else if (k == KEY_LEFT) {
             next_track(&a, -1);
         } else if (k == KEY_RIGHT) {
-            next_track(&a, +1);
+            next_track(&a, 1);
         } else if (k == KEY_UP) {
             if (a.selected > 0) {
                 a.selected -= 1;
@@ -1313,6 +1356,10 @@ int main(int argc, char **argv)
             if (a.selected + 1 < a.queue.len) {
                 a.selected += 1;
             }
+        } else if (k == KEY_SEEK_RIGHT) {
+            seek_seconds(&a, SEEK_STEP_SECONDS);
+        } else if (k == KEY_SEEK_LEFT) {
+            seek_seconds(&a, -SEEK_STEP_SECONDS);
         } else if (k == KEY_ENTER) {
             load_track(&a, a.selected);
         }
